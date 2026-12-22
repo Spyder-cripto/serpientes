@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La serpiente cifrada</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐍</text></svg>">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#fff8e7;color:#2b2350;font:16px/1.45 system-ui,sans-serif;padding:14px;-webkit-tap-highlight-color:transparent}
+main{max-width:600px;margin:0 auto;display:flex;flex-direction:column;align-items:center;gap:12px}
+h1{font-size:clamp(26px,7vw,40px);color:#d6336c;text-align:center}
+h1 span{color:#2f9e44}
+button{font:inherit;font-weight:700;border:2px solid #2b2350;border-radius:10px;background:#fff;color:#2b2350;padding:7px 12px;cursor:pointer}
+button.on{background:#ffd43b}
+button:disabled{opacity:.35;cursor:default}
+.fila{display:flex;gap:7px;flex-wrap:wrap;justify-content:center;align-items:center}
+details{width:100%;background:#e7f5ff;border:2px solid #74c0fc;border-radius:12px;padding:9px 14px}
+summary{font-weight:700;cursor:pointer}
+details ul{padding-left:20px;margin-top:6px}
+#tablero{display:grid;gap:0;user-select:none;touch-action:manipulation}
+.c{width:var(--t);height:var(--t);border:1px solid #9c8fc4;background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;font-weight:800;font-size:calc(var(--t)*.4)}
+.c.circ::before,.p.circ::before{content:"";position:absolute;width:82%;height:82%;border:2.5px solid #e8590c;border-radius:50%}
+.c.s{background:#b2f2bb}
+.c.x::after{content:"✕";color:#adb5bd;font-weight:400}
+.c.sel{outline:4px solid #f06595;outline-offset:-4px;z-index:1}
+.c.mal{background:#ffc9c9}
+.c span,.p span{position:relative}
+.p{width:var(--t);height:var(--t);display:flex;flex-direction:column;line-height:1;align-items:center;justify-content:center;position:relative;font-weight:800;font-size:calc(var(--t)*.45);color:#7048e8}
+.p small{font-size:.65em;color:#e8590c}
+.p.bien{color:#2f9e44}
+.p.pasa{color:#e03131}
+#num{min-width:44px;text-align:center;font-size:22px;font-weight:800}
+#clave{display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
+#clave button{width:40px;padding:2px 0;line-height:1.15;font-size:18px}
+#clave button small{display:block;font-size:15px;color:#e8590c;min-height:17px}
+.c .l{position:absolute;top:0;left:0;right:0;text-align:center;font-size:calc(var(--t)*.27);color:#7048e8;line-height:1.2}
+.c.dada span.v{margin-top:.55em}
+.c.dada .g{font-size:calc(var(--t)*.34);color:#7048e8}
+#msg{min-height:1.5em;font-weight:700;text-align:center}
+#msg.ok{font-size:22px;color:#2f9e44}
+#msg.no{color:#e03131}
+</style>
+</head>
+<body>
+<main>
+<a href="../" style="align-self:flex-start;color:#1971c2;font-weight:700;text-decoration:none">← Las tres serpientes</a>
+<h1>🐍 La serpiente <span>cifrada</span></h1>
+<details id="reglas">
+<summary>Cómo se juega</summary>
+<ul>
+<li>Esconde en la cuadrícula una <b>serpiente numerada</b>: una casilla tras otra, del 1 al número final, moviéndose en horizontal o vertical.</li>
+<li>La serpiente <b>no se toca a sí misma</b>, ni siquiera en diagonal (salvo el propio recodo al doblar).</li>
+<li>Los números están <b>cifrados</b>: cada letra de la clave es una cifra distinta del 0 al 9. Con dos letras se escribe un número de dos cifras.</li>
+<li>Las casillas con <b>círculo</b> son trozos de la serpiente, con su número escrito en clave.</li>
+<li>Las letras de fuera dicen <b>cuántas casillas</b> de esa columna (arriba) o fila (derecha) ocupa la serpiente.</li>
+</ul>
+<p style="margin-top:6px"><b>Controles:</b> con <b>🐍 Cuerpo</b> y <b>✕ Vacía</b> marcas casillas. Con <b>🔢 Número</b>, cada toque escribe el número elegido y pasa al siguiente (o al anterior). Debajo, toca cada letra de la clave para apuntar qué cifra crees que es. Teclado: cifras para escribir en la casilla marcada, Supr para borrar.</p>
+</details>
+<div class="fila" id="niveles"></div>
+<div id="meta"></div>
+<div id="clave"></div>
+<div id="tablero"></div>
+<div class="fila">
+<button data-h="s">🐍 Cuerpo</button><button data-h="x">✕ Vacía</button><button data-h="n">🔢 Número</button><button data-h="b">🧽 Borrar</button>
+</div>
+<div class="fila" id="contador">
+<button id="menos">−</button><div id="num">1</div><button id="mas">+</button><button id="dir">Subiendo ▲</button>
+</div>
+<div class="fila"><button id="deshacer">↶ Deshacer</button><button id="comprobar">✔ Comprobar</button><button id="reiniciar">Reiniciar</button></div>
+<div id="msg" role="status"></div>
+</main>
+<script>
+const NIVELES = [{"nombre":"Aleteo","clave":"MURCIELAGO","n":6,"L":19,"cols":{"0":"M","1":"A","2":"R"},"filas":{"0":"A","1":"M","2":"A"},"dadas":{"8":"L","9":"GE","16":"GR","18":"A","27":"GL","33":"GC","35":"GO"}},{"nombre":"Siesta","clave":"DOMINGUERA","n":8,"L":31,"cols":{"0":"M","1":"I","2":"R","3":"A"},"filas":{"0":"D","1":"A","2":"R"},"dadas":{"1":"I","6":"EN","8":"R","12":"ER","14":"EU","30":"IG","31":"IE","54":"IM","55":"IR"}},{"nombre":"Torbellino","clave":"CENTRIFUGO","n":9,"L":37,"cols":{"0":"F","1":"U","2":"E","3":"G","4":"O"},"filas":{"0":"G","1":"E","2":"N"},"dadas":{"1":"C","6":"FO","15":"FN","17":"FU","30":"O","35":"FC","44":"FR","46":"NG","55":"NU","57":"NN","60":"OO"}},{"nombre":"Arcoíris","clave":"PIGMENTOSA","n":10,"L":45,"cols":{"0":"P","1":"I","2":"N","3":"T","4":"A"},"filas":{"0":"M","1":"A","2":"P","3":"A"},"dadas":{"12":"GT","26":"N","29":"II","44":"S","46":"A","49":"IT","59":"IG","65":"NM","70":"TM","77":"NN","85":"TE","87":"NI","98":"NP"}}];
+const $ = id => document.getElementById(id);
+const CLAVE = 'serpiente-cifrada';
+let datos = {};
+try { datos = JSON.parse(localStorage.getItem(CLAVE)) || {}; } catch (e) {}
+let act = NIVELES[datos.act] ? datos.act : 0, herr = 's', num = 1, paso = 1, sel = -1, pila = [], malas = [];
+const nv = () => NIVELES[act];
+// casilla: 0 nada, 'x' vacía, 's' cuerpo, número
+function estado() {
+  datos.e = datos.e || {};
+  return datos.e[act] = datos.e[act] || { c: Array(nv().n * nv().n).fill(0), m: {}, hecho: false };
+}
+const guardar = () => { datos.act = act; try { localStorage.setItem(CLAVE, JSON.stringify(datos)); } catch (e) {} };
+const ocupada = v => v === 's' || v > 0;
+
+function mensaje(t, clase) { $('msg').textContent = t; $('msg').className = clase || ''; }
+
+function apuntar() { pila.push(JSON.stringify(estado())); if (pila.length > 500) pila.shift(); }
+
+// valor de una palabra en clave según lo apuntado (null si falta alguna letra)
+function valor(palabra, m) {
+  let s = '';
+  for (const ch of palabra) { if (m[ch] === undefined) return null; s += m[ch]; }
+  return +s;
+}
+
+function pintar() {
+  const { n, L, clave, cols, filas, dadas } = nv(), E = estado(), T = $('tablero');
+  const ancho = n + (Object.keys(filas).length ? 1 : 0);
+  const t = Math.min(52, Math.floor((Math.min(innerWidth, 600) - 30) / ancho));
+  T.style.setProperty('--t', t + 'px');
+  T.style.gridTemplateColumns = 'repeat(' + ancho + ',var(--t))';
+  T.innerHTML = '';
+  const cuentaF = Array(n).fill(0), cuentaC = Array(n).fill(0), veces = {};
+  E.c.forEach((v, i) => {
+    if (ocupada(v) || dadas[i]) { cuentaF[i / n | 0]++; cuentaC[i % n]++; }
+    if (v > 0) veces[v] = (veces[v] || 0) + 1;
+  });
+  const pista = (palabra, hay) => {
+    const d = document.createElement('div');
+    d.className = 'p';
+    if (palabra) {
+      const x = valor(palabra, E.m);
+      if (x !== null) d.classList.add(hay === x ? 'bien' : hay > x ? 'pasa' : 'falta');
+      d.title = 'Llevas ' + hay;
+      d.innerHTML = '<span>' + palabra + '</span>' + (x === null ? '' : '<small>' + x + '</small>');
+    }
+    return d;
+  };
+  for (let c = 0; c < ancho; c++) T.appendChild(pista(cols[c], cuentaC[c]));
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      const i = r * n + c, v = E.c[i], g = dadas[i], d = document.createElement('div');
+      d.className = 'c' + (g ? ' circ dada' : '') + (ocupada(v) || g ? ' s' : '') + (v === 'x' ? ' x' : '') + (i === sel ? ' sel' : '');
+      d.dataset.i = i;
+      const x = g ? valor(g, E.m) : null;
+      if (v > 0) {
+        d.innerHTML = (g ? '<span class="l">' + g + '</span><span class="v">' : '<span>') + v + '</span>';
+        if (veces[v] > 1 || (x !== null && x !== v) || (g && String(v).length !== g.length)) d.classList.add('mal');
+      } else if (g) {
+        d.innerHTML = '<span class="g">' + g + '</span>';
+      }
+      if (malas.includes(i)) d.classList.add('mal');
+      d.onclick = () => tocar(i);
+      T.appendChild(d);
+    }
+    if (ancho > n) T.appendChild(pista(filas[r], cuentaF[r]));
+  }
+
+  $('meta').innerHTML = 'Serpiente del <b>1</b> al <b>' + L + '</b> · tablero ' + n + '×' + n + ' · clave <b>' + clave + '</b>';
+  const K = $('clave');
+  K.innerHTML = '';
+  const cifras = Object.values(E.m);
+  for (const ch of clave) {
+    const b = document.createElement('button');
+    const x = E.m[ch];
+    b.innerHTML = ch + '<small>' + (x === undefined ? '?' : x) + '</small>';
+    if (x !== undefined && cifras.filter(y => y === x).length > 1) b.style.background = '#ffc9c9';
+    b.title = 'Toca para cambiar la cifra de la ' + ch;
+    b.onclick = () => {
+      apuntar();
+      // pasa a la siguiente cifra que no use otra letra
+      let y = x === undefined ? -1 : x;
+      do y++; while (y < 10 && Object.entries(E.m).some(([l, v]) => l !== ch && v === y));
+      if (y > 9) delete E.m[ch]; else E.m[ch] = y;
+      malas = []; mensaje(''); guardar(); pintar();
+      if (ganado()) victoria();
+    };
+    K.appendChild(b);
+  }
+  $('num').textContent = num;
+  $('contador').style.display = herr === 'n' ? '' : 'none';
+  $('dir').textContent = paso > 0 ? 'Subiendo ▲' : 'Bajando ▼';
+  $('deshacer').disabled = !pila.length;
+  document.querySelectorAll('[data-h]').forEach(b => b.classList.toggle('on', b.dataset.h === herr));
+  [...$('niveles').children].forEach((b, i) => {
+    b.classList.toggle('on', i === act);
+    b.textContent = (datos.e && datos.e[i] && datos.e[i].hecho ? '⭐ ' : '') + NIVELES[i].nombre + ' ' + NIVELES[i].n + '×' + NIVELES[i].n;
+  });
+}
+
+function poner(i, v) {
+  const E = estado();
+  if (E.c[i] === v) return;
+  apuntar(); E.c[i] = v; malas = []; mensaje('');
+  guardar();
+}
+
+function tocar(i) {
+  const v = estado().c[i], dada = nv().dadas[i];
+  sel = i;
+  if (herr === 's') { if (!dada) poner(i, ocupada(v) ? 0 : 's'); }
+  else if (herr === 'x') { if (!dada) poner(i, v === 'x' ? 0 : 'x'); }
+  else if (herr === 'b') poner(i, 0);
+  else {
+    if (v === num) poner(i, 's');
+    else {
+      poner(i, num);
+      num = Math.min(nv().L, Math.max(1, num + paso));
+    }
+  }
+  pintar();
+  if (ganado()) victoria();
+}
+
+// Comprueba las reglas (la solución es única, así que cumplirlas es acertar)
+// ¿Existe una cifra (una cifra distinta por letra) que haga ciertas todas las igualdades?
+function hayCifra(pares) {
+  const m = {}, usadas = {};
+  for (const [palabra, v] of pares) {
+    const s = String(v);
+    if (s.length !== palabra.length) return null;
+    for (let k = 0; k < s.length; k++) {
+      const l = palabra[k], d = +s[k];
+      if (m[l] === undefined) { if (usadas[d]) return null; m[l] = d; usadas[d] = true; }
+      else if (m[l] !== d) return null;
+    }
+  }
+  return m;
+}
+
+function serpienteCorrecta() {
+  const { n, L, cols, filas, dadas } = nv(), c = estado().c, pos = [];
+  for (let i = 0; i < n * n; i++) {
+    const v = c[i];
+    if ((ocupada(v) || dadas[i]) && !(v > 0)) return null;
+    if (v > 0) { if (v > L || pos[v] !== undefined) return null; pos[v] = i; }
+  }
+  for (let a = 1; a <= L; a++) if (pos[a] === undefined) return null;
+  const F = i => i / n | 0, C = i => i % n;
+  for (let a = 1; a <= L; a++) for (let b = a + 1; b <= L; b++) {
+    const dr = Math.abs(F(pos[a]) - F(pos[b])), dc = Math.abs(C(pos[a]) - C(pos[b]));
+    if (b === a + 1) { if (dr + dc !== 1) return null; }
+    else if (dr + dc === 1 || (dr === 1 && dc === 1 && b !== a + 2)) return null;
+  }
+  const pares = [];
+  for (const i in dadas) { if (!(c[i] > 0)) return null; pares.push([dadas[i], c[i]]); }
+  for (const k in cols) pares.push([cols[k], pos.filter(p => p % n === +k).length]);
+  for (const k in filas) pares.push([filas[k], pos.filter(p => (p / n | 0) === +k).length]);
+  return hayCifra(pares);
+}
+const ganado = () => !!serpienteCorrecta();
+
+function victoria() {
+  const E = estado(), m = serpienteCorrecta();
+  Object.assign(E.m, m);
+  const primera = !E.hecho;
+  E.hecho = true; sel = -1; guardar(); pintar();
+  mensaje('🎉 ¡Serpiente descifrada! 🐍', 'ok');
+  if (primera) fanfarria();
+}
+
+function fanfarria() {
+  try {
+    const a = new (window.AudioContext || window.webkitAudioContext)();
+    [[523, 0], [659, .12], [784, .24], [1047, .36], [784, .56], [1047, .68]].forEach(([f, t]) => {
+      const o = a.createOscillator(), g = a.createGain();
+      o.type = 'square'; o.frequency.value = f;
+      g.gain.setValueAtTime(.08, a.currentTime + t);
+      g.gain.exponentialRampToValueAtTime(.001, a.currentTime + t + (t > .6 ? .5 : .15));
+      o.connect(g).connect(a.destination);
+      o.start(a.currentTime + t); o.stop(a.currentTime + t + .55);
+    });
+  } catch (e) {}
+}
+
+function comprobar() {
+  if (ganado()) return victoria();
+  const { n, L, dadas } = nv(), E = estado(), c = E.c;
+  malas = [];
+  let motivo = '';
+  const num_ = i => c[i] > 0 ? c[i] : null;
+  for (let i = 0; i < n * n; i++) {
+    const v = num_(i);
+    if (v === null) continue;
+    if (v > L || c.indexOf(v) !== c.lastIndexOf(v)) { malas.push(i); motivo = 'Hay números repetidos o demasiado grandes.'; }
+    else if (dadas[i] && !hayCifra([[dadas[i], v]])) { malas.push(i); motivo = 'El número ' + v + ' no puede escribirse «' + dadas[i] + '».'; }
+  }
+  if (!motivo && !hayCifra(Object.keys(dadas).filter(i => c[i] > 0).map(i => [dadas[i], c[i]]))) motivo = 'Los números de los círculos se contradicen: una misma letra tendría dos cifras.';
+  for (let i = 0; i < n * n && !motivo; i++) for (let j = 0; j < n * n; j++) {
+    const a = num_(i), b = num_(j);
+    if (a === null || b === null) continue;
+    const d = Math.abs((i / n | 0) - (j / n | 0)) + Math.abs(i % n - j % n);
+    if (b === a + 1 && d !== 1) { malas = [i, j]; motivo = 'El ' + a + ' y el ' + b + ' tienen que estar uno junto al otro.'; break; }
+    if (b > a + 1 && d === 1) { malas = [i, j]; motivo = 'La serpiente se toca a sí misma.'; break; }
+  }
+  pintar();
+  mensaje(motivo || 'De momento no veo contradicciones, pero la serpiente está incompleta: numera todas sus casillas.', motivo ? 'no' : '');
+}
+
+NIVELES.forEach((_, i) => {
+  const b = document.createElement('button');
+  b.onclick = () => { act = i; num = 1; paso = 1; sel = -1; pila = []; malas = []; mensaje(estado().hecho ? '⭐ Ya lo resolviste' : ''); guardar(); pintar(); };
+  $('niveles').appendChild(b);
+});
+document.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { herr = b.dataset.h; pintar(); });
+$('menos').onclick = () => { num = Math.max(1, num - 1); pintar(); };
+$('mas').onclick = () => { num = Math.min(nv().L, num + 1); pintar(); };
+$('dir').onclick = () => { paso = -paso; pintar(); };
+$('deshacer').onclick = () => { if (!pila.length) return; datos.e[act] = JSON.parse(pila.pop()); malas = []; mensaje(''); guardar(); pintar(); };
+$('comprobar').onclick = comprobar;
+$('reiniciar').onclick = () => {
+  apuntar();
+  const E = estado(); E.c.fill(0); E.m = {};
+  num = 1; paso = 1; sel = -1; malas = []; mensaje('Tablero limpio (puedes deshacerlo).'); guardar(); pintar();
+};
+let tecleo = '', reloj;
+addEventListener('keydown', e => {
+  if (sel < 0 || e.ctrlKey || e.metaKey) return;
+  if (/^\d$/.test(e.key)) {
+    clearTimeout(reloj); reloj = setTimeout(() => tecleo = '', 900);
+    tecleo += e.key;
+    if (+tecleo > nv().L) tecleo = e.key;
+    if (+tecleo) poner(sel, +tecleo);
+  } else if (e.key === 'Delete' || e.key === 'Backspace') { tecleo = ''; poner(sel, 0); }
+  else return;
+  e.preventDefault(); pintar();
+  if (ganado()) victoria();
+});
+addEventListener('resize', pintar);
+if (!datos.e) $('reglas').open = true;
+pintar();
+</script>
+</body>
+</html>
