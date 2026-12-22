@@ -69,7 +69,7 @@ details ul{padding-left:20px;margin-top:6px}
 <div id="msg" role="status"></div>
 </main>
 <script>
-const NIVELES = [{"nombre":"Anaconda","n":15,"L":100,"circ":[0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,0,0,1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,1,0],"filas":[10,null,9,6,8,null,4,null,null,6,8,null,10,null,9],"cols":[9,null,null,9,4,4,8,8,null,8,8,null,6,4,8],"dadas":{"0":36,"44":60,"52":48,"95":1,"122":24,"130":72,"168":12,"174":96,"192":100,"222":84}}];
+const NIVELES = [{"nombre":"Anaconda","n":15,"L":100,"circ":[0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,0,0,1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,1,0],"filas":[10,null,9,6,8,null,4,null,null,6,8,null,10,null,9],"cols":[9,null,null,9,4,4,8,8,null,8,8,null,6,4,8],"dadas":{"0":36,"95":1,"130":72,"192":100}}];
 const $ = id => document.getElementById(id);
 const primo = n => { if (n < 2) return false; for (let d = 2; d * d <= n; d++) if (n % d === 0) return false; return true; };
 const CLAVE = 'serpiente-cien';
@@ -81,6 +81,9 @@ const nv = () => NIVELES[act];
 function estado() {
   datos.e = datos.e || {};
   const E = datos.e[act] = datos.e[act] || { c: Array(nv().n * nv().n).fill(0), m: {}, hecho: false };
+  // si cambian los números puestos, el tablero guardado de ese nivel se limpia
+  const firma = JSON.stringify(nv().dadas);
+  if (firma && E.d !== firma) { E.c.fill(0); E.m = {}; E.hecho = false; E.d = firma; }
   for (const i in nv().dadas || {}) E.c[i] = nv().dadas[i];   // números ya puestos
   return E;
 }

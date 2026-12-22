@@ -80,6 +80,9 @@ const nv = () => NIVELES[act];
 function estado() {
   datos.e = datos.e || {};
   const E = datos.e[act] = datos.e[act] || { c: Array(nv().n * nv().n).fill(0), m: {}, hecho: false };
+  // si cambian los números puestos, el tablero guardado de ese nivel se limpia
+  const firma = JSON.stringify(nv().dadas);
+  if (firma && E.d !== firma) { E.c.fill(0); E.m = {}; E.hecho = false; E.d = firma; }
   for (const i in nv().dadas || {}) E.c[i] = nv().dadas[i];   // números ya puestos
   return E;
 }
